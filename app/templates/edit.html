@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}記帳本 - 編輯支出{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>編輯支出</h2>
+    <a href="{{ url_for('main.index') }}" class="btn btn-secondary">返回</a>
+</div>
+
+<div class="card form-card">
+    <form id="editForm" class="form-group">
+        <div class="form-row">
+            <div class="form-field">
+                <label for="date">日期</label>
+                <input type="date" id="date" name="date" value="{{ expense.date }}" required>
+            </div>
+            <div class="form-field">
+                <label for="category">分類</label>
+                <select id="category" name="category" required>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if cat == expense.category %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="amount">金額</label>
+                <input type="number" id="amount" name="amount" step="0.01" min="0" value="{{ expense.amount }}" required>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-field full-width">
+                <label for="note">備註</label>
+                <input type="text" id="note" name="note" value="{{ expense.note }}" placeholder="(選填)">
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">保存更改</button>
+            <a href="{{ url_for('main.index') }}" class="btn btn-secondary">取消</a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('editForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const expenseId = {{ expense.id }};
+    const formData = {
+        date: document.getElementById('date').value,
+        category: document.getElementById('category').value,
+        amount: document.getElementById('amount').value,
+        note: document.getElementById('note').value
+    };
+    
+    try {
+        const response = await fetch(`/api/expenses/${expenseId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('支出已更新');
+            window.location.href = '{{ url_for("main.index") }}';
+        } else {
+            alert(result.message);
+        }
+    } catch (error) {
+        alert('錯誤: ' + error.message);
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,49 @@
+# 環境變數檔案（勿提交到版本控制）
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# SQLite 資料庫（提交時備份）
+*.db
+instance/budget.db
+
+# 日誌
+*.log
+logs/
+
+# 系統檔案
+.DS_Store
+Thumbs.db

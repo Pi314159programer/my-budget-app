@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}記帳本 - 交易明細{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>交易明細</h2>
+    <a href="{{ url_for('main.index') }}" class="btn btn-secondary">返回首頁</a>
+</div>
+
+<!-- 篩選和排序選項 -->
+<div class="card filter-card">
+    <div class="filter-controls">
+        <div class="filter-group">
+            <label for="transactionType">交易類型</label>
+            <select id="transactionType" onchange="filterTransactions()">
+                <option value="">全部</option>
+                <option value="income">只看收入</option>
+                <option value="expense">只看支出</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="sortBy">排序方式</label>
+            <select id="sortBy" onchange="filterTransactions()">
+                <option value="newest">最新優先</option>
+                <option value="oldest">最舊優先</option>
+                <option value="amount-desc">金額從高到低</option>
+                <option value="amount-asc">金額從低到高</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="startDate">開始日期</label>
+            <input type="date" id="startDate" onchange="filterTransactions()">
+        </div>
+        <div class="filter-group">
+            <label for="endDate">結束日期</label>
+            <input type="date" id="endDate" onchange="filterTransactions()">
+        </div>
+    </div>
+</div>
+
+<!-- 交易統計 -->
+<div class="transactions-stats">
+    <div class="stat-item">
+        <span class="stat-label">總交易數</span>
+        <span class="stat-value" id="totalCount">0</span>
+    </div>
+    <div class="stat-item">
+        <span class="stat-label">收入合計</span>
+        <span class="stat-value income-color" id="incomeTotal">NT$ 0.00</span>
+    </div>
+    <div class="stat-item">
+        <span class="stat-label">支出合計</span>
+        <span class="stat-value expense-color" id="expenseTotal">NT$ 0.00</span>
+    </div>
+</div>
+
+<!-- 收入記錄 -->
+<div class="card list-card">
+    <h3>💰 收入記錄</h3>
+    <div id="incomeList" class="transactions-list">
+        <p class="no-data">暫無收入記錄</p>
+    </div>
+</div>
+
+<!-- 支出記錄 -->
+<div class="card list-card">
+    <h3>💸 支出記錄</h3>
+    <div id="expenseList" class="transactions-list">
+        <p class="no-data">暫無支出記錄</p>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allTransactions = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    // 設定日期篩選器的預設值
+    const today = new Date();
+    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+    document.getElementById('startDate').valueAsDate = firstDay;
+    document.getElementById('endDate').valueAsDate = today;
+    
+    // 載入數據
+    loadTransactions();
+});
+
+async function loadTransactions() {
+    try {
+        // 載入收入
+        const incomeResponse = await fetch('/api/incomes');
+        const incomes = await incomeResponse.json();
+        
+        // 載入支出
+        const expenseResponse = await fetch('/api/expenses');
+        const expenses = await expenseResponse.json();
+        
+        // 合併所有交易
+        allTransactions = [
+            ...incomes.map(item => ({ ...item, type: 'income' })),
+            ...expenses.map(item => ({ ...item, type: 'expense' }))
+        ];
+        
+        // 初始顯示
+        filterTransactions();
+    } catch (error) {
+        console.error('載入交易失敗:', error);
+    }
+}
+
+function filterTransactions() {
+    const typeFilter = document.getElementById('transactionType').value;
+    const sortBy = document.getElementById('sortBy').value;
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    
+    // 篩選交易
+    let filtered = allTransactions.filter(transaction => {
+        // 按類型篩選
+        if (typeFilter && transaction.type !== typeFilter) {
+            return false;
+        }
+        
+        // 按日期篩選
+        const transDate = new Date(transaction.date);
+        if (startDate && transDate < new Date(startDate)) {
+            return false;
+        }
+        if (endDate && transDate > new Date(endDate + 'T23:59:59')) {
+            return false;
+        }
+        
+        return true;
+    });
+    
+    // 排序
+    filtered.sort((a, b) => {
+        switch(sortBy) {
+            case 'newest':
+                return new Date(b.date) - new Date(a.date);
+            case 'oldest':
+                return new Date(a.date) - new Date(b.date);
+            case 'amount-desc':
+                return b.amount - a.amount;
+            case 'amount-asc':
+                return a.amount - b.amount;
+            default:
+                return new Date(b.date) - new Date(a.date);
+        }
+    });
+    
+    // 分離收入和支出
+    const incomes = filtered.filter(t => t.type === 'income');
+    const expenses = filtered.filter(t => t.type === 'expense');
+    
+    // 顯示數據
+    displayTransactions('incomeList', incomes, 'income');
+    displayTransactions('expenseList', expenses, 'expense');
+    
+    // 更新統計
+    updateStats(filtered, incomes, expenses);
+}
+
+function displayTransactions(containerId, transactions, type) {
+    const container = document.getElementById(containerId);
+    
+    if (transactions.length === 0) {
+        container.innerHTML = '<p class="no-data">暫無' + (type === 'income' ? '收入' : '支出') + '記錄</p>';
+        return;
+    }
+    
+    let html = '';
+    for (const transaction of transactions) {
+        const isIncome = type === 'income';
+        const label = isIncome ? transaction.source : transaction.category;
+        const amountClass = isIncome ? 'income-amount' : 'expense-amount';
+        const amountPrefix = isIncome ? '+' : '-';
+        
+        html += `
+            <div class="transaction-item ${type}-item">
+                <div class="transaction-info">
+                    <div class="transaction-header">
+                        <span class="transaction-label">${label}</span>
+                        <span class="transaction-date">${transaction.date}</span>
+                    </div>
+                    ${transaction.note ? `<div class="transaction-note">${transaction.note}</div>` : ''}
+                </div>
+                <div class="transaction-actions">
+                    <span class="transaction-amount ${amountClass}">${amountPrefix} NT$ ${transaction.amount.toFixed(2)}</span>
+                    <button class="btn btn-small btn-edit" onclick="editTransaction('${type}', ${transaction.id})">編輯</button>
+                    <button class="btn btn-small btn-delete" onclick="deleteTransaction('${type}', ${transaction.id})">刪除</button>
+                </div>
+            </div>
+        `;
+    }
+    container.innerHTML = html;
+}
+
+function updateStats(all, incomes, expenses) {
+    document.getElementById('totalCount').textContent = all.length;
+    
+    const incomeTotal = incomes.reduce((sum, t) => sum + t.amount, 0);
+    const expenseTotal = expenses.reduce((sum, t) => sum + t.amount, 0);
+    
+    document.getElementById('incomeTotal').textContent = `NT$ ${incomeTotal.toFixed(2)}`;
+    document.getElementById('expenseTotal').textContent = `NT$ ${expenseTotal.toFixed(2)}`;
+}
+
+async function editTransaction(type, id) {
+    // TODO: 實現編輯功能
+    alert('編輯功能即將推出');
+}
+
+async function deleteTransaction(type, id) {
+    if (!confirm(`確定要刪除此${type === 'income' ? '收入' : '支出'}嗎?`)) return;
+    
+    try {
+        const url = type === 'income' ? `/api/incomes/${id}` : `/api/expenses/${id}`;
+        const response = await fetch(url, {
+            method: 'DELETE'
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('已刪除');
+            loadTransactions();
+        } else {
+            alert(result.message);
+        }
+    } catch (error) {
+        alert('錯誤: ' + error.message);
+    }
+}
+</script>
+{% endblock %}

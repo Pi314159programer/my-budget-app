@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+
+{% block title %}記帳本 - 首頁{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>收支管理系統</h2>
+</div>
+
+<!-- 餘額卡片 - 最上面 -->
+<div class="balance-card-main-container">
+    <div class="balance-card-large">
+        <div class="balance-card-label">餘額</div>
+        <div class="balance-card-amount" id="totalBalance">NT$ 0.00</div>
+    </div>
+</div>
+
+<!-- 收入和支出概覽 -->
+<div class="balance-overview">
+    <div class="balance-card income-card">
+        <h4>總收入</h4>
+        <p class="balance-amount" id="totalIncome">NT$ 0.00</p>
+    </div>
+    <div class="balance-card expense-card">
+        <h4>總支出</h4>
+        <p class="balance-amount" id="totalExpense">NT$ 0.00</p>
+    </div>
+</div>
+
+<!-- 新增表單容器 -->
+<div class="forms-container">
+    <!-- 新增收入表單 -->
+    <div class="card form-card income-form">
+        <h3>新增收入</h3>
+        <form id="incomeForm" class="form-group">
+            <div class="form-row">
+                <div class="form-field">
+                    <label for="incomeDate">日期</label>
+                    <input type="date" id="incomeDate" name="date" required>
+                </div>
+                <div class="form-field">
+                    <label for="source">來源</label>
+                    <select id="source" name="source" required>
+                        <option value="">選擇來源</option>
+                        {% for src in income_sources %}
+                        <option value="{{ src }}">{{ src }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="incomeAmount">金額</label>
+                    <input type="number" id="incomeAmount" name="amount" step="0.01" min="0" placeholder="0.00" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-field full-width">
+                    <label for="incomeNote">備註</label>
+                    <input type="text" id="incomeNote" name="note" placeholder="(選填)">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-success">新增收入</button>
+        </form>
+    </div>
+
+    <!-- 新增支出表單 -->
+    <div class="card form-card expense-form">
+    <h3>新增支出</h3>
+    <form id="expenseForm" class="form-group">
+        <div class="form-row">
+            <div class="form-field">
+                <label for="expenseDate">日期</label>
+                <input type="date" id="expenseDate" name="date" required>
+            </div>
+            <div class="form-field">
+                <label for="category">分類</label>
+                <select id="category" name="category" required>
+                    <option value="">選擇分類</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="expenseAmount">金額</label>
+                <input type="number" id="expenseAmount" name="amount" step="0.01" min="0" placeholder="0.00" required>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-field full-width">
+                <label for="expenseNote">備註</label>
+                <input type="text" id="expenseNote" name="note" placeholder="(選填)">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">新增支出</button>
+    </form>
+    </div>
+</div>
+
+<!-- 月份統計 -->
+<div class="card stats-card">
+    <h3>月份統計</h3>
+    <div id="monthlyBalance" class="monthly-summary">
+        <p class="no-data">載入中...</p>
+    </div>
+</div>
+
+<!-- 查看詳細交易的按鈕 -->
+<div class="transactions-button-container">
+    <a href="{{ url_for('main.transactions') }}" class="btn btn-lg btn-info">📋 查看完整交易明細</a>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 設定今天的日期為預設值
+    document.getElementById('incomeDate').valueAsDate = new Date();
+    document.getElementById('expenseDate').valueAsDate = new Date();
+    
+    // 新增收入表單提交
+    document.getElementById('incomeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const formData = {
+            date: document.getElementById('incomeDate').value,
+            source: document.getElementById('source').value,
+            amount: document.getElementById('incomeAmount').value,
+            note: document.getElementById('incomeNote').value
+        };
+        
+        try {
+            const response = await fetch('/api/incomes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('收入已新增');
+                document.getElementById('incomeForm').reset();
+                document.getElementById('incomeDate').valueAsDate = new Date();
+                loadData();
+            } else {
+                alert(result.message);
+            }
+        } catch (error) {
+            alert('錯誤: ' + error.message);
+        }
+    });
+    
+    // 新增支出表單提交
+    document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const formData = {
+            date: document.getElementById('expenseDate').value,
+            category: document.getElementById('category').value,
+            amount: document.getElementById('expenseAmount').value,
+            note: document.getElementById('expenseNote').value
+        };
+        
+        try {
+            const response = await fetch('/api/expenses', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert('支出已新增');
+                document.getElementById('expenseForm').reset();
+                document.getElementById('expenseDate').valueAsDate = new Date();
+                loadData();
+            } else {
+                alert(result.message);
+            }
+        } catch (error) {
+            alert('錯誤: ' + error.message);
+        }
+    });
+    
+    // 載入所有數據
+    loadData();
+});
+
+async function loadData() {
+    // 載入餘額
+    await loadBalance();
+    
+    // 載入月份統計
+    await loadMonthlyBalance();
+}
+
+async function loadBalance() {
+    try {
+        const response = await fetch('/api/balance');
+        const data = await response.json();
+        
+        document.getElementById('totalIncome').textContent = `NT$ ${data.total_income.toFixed(2)}`;
+        document.getElementById('totalExpense').textContent = `NT$ ${data.total_expense.toFixed(2)}`;
+        
+        const balanceElement = document.getElementById('totalBalance');
+        balanceElement.textContent = `NT$ ${data.balance.toFixed(2)}`;
+        
+        // 根據餘額更新背景漸層
+        const balanceCard = balanceElement.closest('.balance-card-large');
+        if (data.balance >= 0) {
+            // 正數 - 綠色漸層
+            balanceCard.style.background = 'linear-gradient(135deg, #28a745 0%, #20c997 100%)';
+        } else {
+            // 負數 - 紅色漸層
+            balanceCard.style.background = 'linear-gradient(135deg, #dc3545 0%, #fd7e14 100%)';
+        }
+    } catch (error) {
+        console.error('載入餘額失敗:', error);
+    }
+}
+
+async function loadMonthlyBalance() {
+    try {
+        const response = await fetch('/api/monthly-balance');
+        const data = await response.json();
+        
+        const container = document.getElementById('monthlyBalance');
+        
+        if (data.length === 0) {
+            container.innerHTML = '<p class="no-data">暫無資料</p>';
+            return;
+        }
+        
+        let html = '';
+        for (const item of data) {
+            const balanceClass = item.balance >= 0 ? 'positive' : 'negative';
+            html += `
+                <div class="monthly-item">
+                    <span class="month-label">${item.month}</span>
+                    <div class="month-details">
+                        <span class="month-income">收入: NT$ ${item.income.toFixed(2)}</span>
+                        <span class="month-expense">支出: NT$ ${item.expense.toFixed(2)}</span>
+                    </div>
+                    <span class="month-balance ${balanceClass}">NT$ ${item.balance.toFixed(2)}</span>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+    } catch (error) {
+        console.error('載入月份統計失敗:', error);
+    }
+}
+
+async function deleteIncome(id) {
+    if (!confirm('確定要刪除此收入嗎?')) return;
+    
+    try {
+        const response = await fetch(`/api/incomes/${id}`, {
+            method: 'DELETE'
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('收入已刪除');
+            loadData();
+        } else {
+            alert(result.message);
+        }
+    } catch (error) {
+        alert('錯誤: ' + error.message);
+    }
+}
+
+async function deleteExpense(id) {
+    if (!confirm('確定要刪除此支出嗎?')) return;
+    
+    try {
+        const response = await fetch(`/api/expenses/${id}`, {
+            method: 'DELETE'
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('支出已刪除');
+            loadData();
+        } else {
+            alert(result.message);
+        }
+    } catch (error) {
+        alert('錯誤: ' + error.message);
+    }
+}
+</script>
+{% endblock %}
